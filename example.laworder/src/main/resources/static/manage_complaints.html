@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manage Complaints</title>
+<style>
+body { font-family: Arial; background:#f8f9fa; margin:0; padding:0;}
+.navbar { background:#007bff; padding:10px; color:#fff;}
+.navbar a { color:#fff; margin-right:15px; text-decoration:none; font-weight:bold;}
+.navbar a:hover { color:#ffc107;}
+.container { max-width:1000px; margin:50px auto; padding:20px;}
+table { width:100%; border-collapse:collapse; margin-top:15px;}
+th, td { border:1px solid #ccc; padding:10px; text-align:left;}
+th { background:#007bff; color:#fff;}
+tr:nth-child(even) { background:#f2f2f2;}
+select, button { padding:5px; border-radius:4px; margin-right:5px; }
+button { background:#007bff; color:#fff; border:none; cursor:pointer;}
+button:hover { background:#0056b3;}
+footer { background:#343a40; color:#fff; text-align:center; padding:15px; position:fixed; bottom:0; width:100%; }
+</style>
+</head>
+<body>
+
+<div class="navbar">
+  <a href="admin_dashboard.html">Dashboard</a>
+  <a href="manage_complaints.html">Manage Complaints</a>
+  <a href="manage_officers.html">Manage Officers</a>
+  <a href="index.html" onclick="logout()">Logout</a>
+</div>
+
+<div class="container">
+  <h2>Manage Complaints</h2>
+  <table id="complaintsTable">
+    <thead>
+      <tr>
+        <th>ID</th><th>User</th><th>Type</th><th>Description</th><th>Status</th><th>Officer</th><th>Update Status</th><th>Assign Officer</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<footer>&copy; 2025 Law & Order System</footer>
+
+<script>
+function logout(){ localStorage.removeItem('adminId'); }
+
+function loadComplaints(){
+  fetch('http://localhost:8080/admin/complaints')
+    .then(res => res.json())
+    .then(data => {
+      if(!Array.isArray(data)) data = [];
+      const tbody = document.querySelector('#complaintsTable tbody');
+      tbody.innerHTML = '';
+      data.forEach(c => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${c.id}</td>
+          <td>${c.user?.name || 'Unknown'}</td>
+          <td>${c.type}</td>
+          <td>${c.description}</td>
+          <td>${c.status}</td>
+          <td>${c.officer?.name || 'Not Assigned'}</td>
+          <td>
+            <select onchange="updateStatus(${c.id}, this.value)">
+              <option value="">Select</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Closed">Closed</option>
+            </select>
+          </td>
+          <td>
+            <select onchange="assignOfficer(${c.id}, this.value)">
+              <option value="">Select Officer</option>
+            </select>
+          </td>
+        `;
+        tbody.appendChild(tr);
+
+        // Populate officers dropdown
+        fetch('http://localhost:8080/admin/officers')
+          .then(res => res.json())
+          .then(officers => {
+            const select = tr.querySelector('td:last-child select');
+            officers.forEach(o => {
+              const option = document.createElement('option');
+              option.value = o.id;
+              option.text = o.name;
+              select.add(option);
+            });
+          });
+      });
+    })
+    .catch(err => alert('Error loading complaints: ' + err));
+}
+
+function updateStatus(complaintId, status){
+  if(!status) return;
+  fetch(`http://localhost:8080/admin/complaints/${complaintId}/status?status=${status}`, { method:'PUT' })
+    .then(res=>res.json())
+    .then(data => {
+      alert('Status updated to '+status);
+      loadComplaints();
+    })
+    .catch(err => alert('Error updating status: ' + err));
+}
+
+function assignOfficer(complaintId, officerId){
+  if(!officerId) return;
+  fetch(`http://localhost:8080/admin/complaints/${complaintId}/assign/${officerId}`, { method:'PUT' })
+    .then(res => res.json())
+    .then(data => {
+      alert('Officer assigned successfully');
+      loadComplaints();
+    })
+    .catch(err => alert('Error assigning officer: ' + err));
+}
+
+// Load complaints on page load
+loadComplaints();
+</script>
+</body>
+</html>

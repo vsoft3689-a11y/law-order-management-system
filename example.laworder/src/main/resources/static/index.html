@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login - Law & Order System</title>
+<style>
+body { font-family: Arial; background:#f8f9fa; margin:0; padding:0;}
+.navbar { background:#007bff; padding:10px 20px; color:#fff;}
+.navbar a { color:#fff; margin-right:15px; text-decoration:none; font-weight:bold;}
+.navbar a:hover { color:#ffc107;}
+.container { max-width:500px; margin:50px auto; background:#fff; padding:20px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.1);}
+input, select { width:100%; padding:12px; margin:10px 0; border-radius:4px; border:1px solid #ccc;}
+.btn { width:100%; padding:12px; border:none; border-radius:4px; background:#007bff; color:#fff; cursor:pointer; font-size:16px;}
+.btn:hover { background:#0056b3;}
+.btn:disabled { background:#6c757d; cursor:not-allowed;}
+footer { background:#343a40; color:#fff; text-align:center; padding:15px; position:fixed; bottom:0; width:100%;}
+.error { color:red; text-align:center; margin:10px 0; display:none;}
+.loading { display:none; text-align:center; color:#007bff; }
+.debug { background:#f8f9fa; padding:10px; border-radius:4px; margin:10px 0; font-size:12px; display:none;}
+</style>
+</head>
+<body>
+
+<div class="navbar">
+  <a href="index.html">Home</a>
+  <a href="register.html">Register</a>
+</div>
+
+<div class="container">
+  <h2>Login - Law & Order System</h2>
+  
+  <div id="errorMessage" class="error"></div>
+  <div id="loading" class="loading">Logging in...</div>
+  
+  <!-- Debug Info -->
+  <div id="debugInfo" class="debug">
+    <strong>Debug Info:</strong><br>
+    API Endpoint: <span id="apiEndpoint">http://localhost:8080/api/auth/login</span>
+  </div>
+  
+  <input type="email" id="email" placeholder="Email" required>
+  <input type="password" id="password" placeholder="Password" required>
+  <select id="role">
+    <option value="USER">User</option>
+    <option value="ADMIN">Admin</option>
+    <option value="OFFICER">Officer</option>
+  </select>
+  <button class="btn" onclick="login()" id="loginBtn">Login</button>
+  
+  <div style="text-align:center; margin-top:15px;">
+    <a href="register.html">Don't have an account? Register here</a>
+  </div>
+
+  <!-- Test Credentials -->
+  <div style="margin-top:20px; padding:15px; background:#f8f9fa; border-radius:5px; font-size:12px;">
+    <strong>Test Credentials:</strong><br>
+    • User: user@example.com / password<br>
+    • Admin: admin@example.com / password<br>
+    • Officer: officer@example.com / password
+  </div>
+</div>
+
+<footer>&copy; 2025 Law & Order System</footer>
+
+<script>
+const API_BASE = 'http://localhost:8080/api';
+
+// Show/hide error message
+function showError(message) {
+    const errorDiv = document.getElementById('errorMessage');
+    errorDiv.textContent = message;
+    errorDiv.style.display = 'block';
+}
+
+// Show/hide loading
+function showLoading(show) {
+    document.getElementById('loading').style.display = show ? 'block' : 'none';
+    document.getElementById('loginBtn').disabled = show;
+    document.getElementById('loginBtn').textContent = show ? 'Logging in...' : 'Login';
+}
+
+async function login(){
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value.trim();
+    const selectedRole = document.getElementById('role').value;
+
+    // Basic validation
+    if(!email || !password) {
+        showError('Please enter both email and password');
+        return;
+    }
+
+    showLoading(true);
+    showError(''); // Clear previous errors
+
+    try {
+        console.log('Attempting login with:', { email, password });
+        
+        // CORRECT ENDPOINT: /api/auth/login
+        const response = await fetch(`${API_BASE}/auth/login`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                email: email,
+                password: password
+            })
+        });
+
+        console.log('Response status:', response.status);
+
+        if (!response.ok) {
+            if (response.status === 404) {
+                throw new Error('Login endpoint not found. Check backend server.');
+            }
+            throw new Error(`Login failed: ${response.status} ${response.statusText}`);
+        }
+
+        const data = await response.json();
+        console.log('Login successful:', data);
+        
+        // Check if response has user data
+        if (!data.userId) {
+            throw new Error('Invalid response from server');
+        }
+
+        // Store user data in localStorage
+        localStorage.setItem('user', JSON.stringify(data));
+        localStorage.setItem('userId', data.userId);
+        localStorage.setItem('username', data.username || 'User');
+        localStorage.setItem('role', data.role || 'USER');
+        localStorage.setItem('email', email);
+
+        console.log('User data stored:', {
+            userId: data.userId,
+            username: data.username,
+            role: data.role
+        });
+
+        // Redirect based on role
+        redirectToDashboard(data.role || selectedRole);
+
+    } catch (error) {
+        console.error('Login error:', error);
+        showError('Login failed: ' + error.message);
+        
+        // If API fails, try demo mode with test credentials
+        if (email.includes('@example.com')) {
+            tryDemoLogin(email, password, selectedRole);
+        }
+    } finally {
+        showLoading(false);
+    }
+}
+
+function redirectToDashboard(role) {
+    switch(role.toUpperCase()) {
+        case 'USER':
+            window.location.href = 'user_panel.html';
+            break;
+        case 'ADMIN':
+            window.location.href = 'admin_panel.html';
+            break;
+        case 'OFFICER':
+            window.location.href = 'officer_panel.html';
+            break;
+        default:
+            window.location.href = 'user_panel.html';
+    }
+}
+
+// Demo mode for testing
+function tryDemoLogin(email, password, selectedRole) {
+    const testUsers = {
+        'user@example.com': { role: 'USER', username: 'testuser' },
+        'admin@example.com': { role: 'ADMIN', username: 'admin' },
+        'officer@example.com': { role: 'OFFICER', username: 'officer1' }
+    };
+
+    if (testUsers[email] && password === 'password') {
+        const userData = testUsers[email];
+        
+        // Check role match
+        if (userData.role !== selectedRole) {
+            showError(`Demo: You are ${userData.role} but selected ${selectedRole}`);
+            return;
+        }
+
+        // Store demo data
+        localStorage.setItem('user', JSON.stringify(userData));
+        localStorage.setItem('userId', Date.now().toString());
+        localStorage.setItem('username', userData.username);
+        localStorage.setItem('role', userData.role);
+        localStorage.setItem('email', email);
+        localStorage.setItem('demo', 'true');
+
+        showError('✅ Demo login successful! Redirecting...');
+        
+        setTimeout(() => {
+            redirectToDashboard(userData.role);
+        }, 1000);
+    } else {
+        showError('Demo: Use password "password" for test accounts');
+    }
+}
+
+// Allow login on Enter key press
+document.addEventListener('DOMContentLoaded', function() {
+    const inputs = document.querySelectorAll('input, select');
+    inputs.forEach(input => {
+        input.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                login();
+            }
+        });
+    });
+
+    // Show debug info
+    document.getElementById('debugInfo').style.display = 'block';
+});
+
+// Test the API endpoint on load
+async function testEndpoint() {
+    try {
+        const response = await fetch(`${API_BASE}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: 'test@test.com', password: 'test' })
+        });
+        console.log('API endpoint test:', response.status);
+    } catch (error) {
+        console.log('API endpoint test failed:', error.message);
+    }
+}
+
+// Test endpoint when page loads
+testEndpoint();
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manage Officers</title>
+<style>
+body { font-family: Arial; background:#f8f9fa; margin:0; padding:0;}
+.navbar { background:#007bff; padding:10px; color:#fff;}
+.navbar a { color:#fff; margin-right:15px; text-decoration:none; font-weight:bold;}
+.navbar a:hover { color:#ffc107;}
+.container { max-width:900px; margin:50px auto; padding:20px;}
+input, button { padding:8px; border-radius:4px; border:1px solid #ccc; margin-right:5px;}
+button { background:#007bff; color:#fff; border:none; cursor:pointer;}
+button:hover { background:#0056b3;}
+table { width:100%; border-collapse:collapse; margin-top:15px;}
+th, td { border:1px solid #ccc; padding:10px; text-align:left;}
+th { background:#007bff; color:#fff;}
+tr:nth-child(even) { background:#f2f2f2;}
+footer { background:#343a40; color:#fff; text-align:center; padding:15px; position:fixed; bottom:0; width:100%; }
+</style>
+</head>
+<body>
+
+<div class="navbar">
+  <a href="admin_dashboard.html">Dashboard</a>
+  <a href="manage_complaints.html">Manage Complaints</a>
+  <a href="manage_officers.html">Manage Officers</a>
+  <a href="index.html" onclick="logout()">Logout</a>
+</div>
+
+<div class="container">
+  <h2>Manage Officers</h2>
+  <div>
+    <input type="text" id="officerName" placeholder="Name">
+    <input type="text" id="officerDept" placeholder="Department">
+    <input type="text" id="officerPhone" placeholder="Phone">
+    <button onclick="addOfficer()">Add Officer</button>
+  </div>
+
+  <table id="officersTable">
+    <thead>
+      <tr>
+        <th>ID</th><th>Name</th><th>Department</th><th>Phone</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<footer>&copy; 2025 Law & Order System</footer>
+
+<script>
+function logout() { localStorage.removeItem('adminId'); }
+
+function loadOfficersTable() {
+  fetch('http://localhost:8080/admin/officers')
+    .then(res => res.json())
+    .then(data => {
+      const tbody = document.querySelector('#officersTable tbody');
+      tbody.innerHTML = '';
+      data.forEach(o => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${o.id}</td>
+          <td><input type="text" id="name${o.id}" value="${o.name}"></td>
+          <td><input type="text" id="dept${o.id}" value="${o.department || ''}"></td>
+          <td><input type="text" id="phone${o.id}" value="${o.phone || ''}"></td>
+          <td>
+            <button onclick="editOfficer(${o.id})">Edit</button>
+            <button onclick="deleteOfficer(${o.id})">Delete</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    })
+    .catch(err => alert('Error loading officers: ' + err));
+}
+
+function addOfficer() {
+  const name = document.getElementById('officerName').value.trim();
+  const dept = document.getElementById('officerDept').value.trim();
+  const phone = document.getElementById('officerPhone').value.trim();
+  if (!name || !dept || !phone) { alert('Fill all fields'); return; }
+
+  fetch('http://localhost:8080/admin/officers/add', {
+    method: 'POST',
+    headers: { 'Content-Type':'application/json' },
+    body: JSON.stringify({name, department: dept, phone})
+  })
+  .then(res => res.json())
+  .then(data => {
+    alert('Officer added successfully');
+    document.getElementById('officerName').value = '';
+    document.getElementById('officerDept').value = '';
+    document.getElementById('officerPhone').value = '';
+    loadOfficersTable();
+  })
+  .catch(err => alert('Error adding officer: ' + err));
+}
+
+function editOfficer(id) {
+  const name = document.getElementById('name' + id).value.trim();
+  const dept = document.getElementById('dept' + id).value.trim();
+  const phone = document.getElementById('phone' + id).value.trim();
+  if (!name || !dept || !phone) { alert('Fill all fields'); return; }
+
+  fetch(`http://localhost:8080/admin/officers/update/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type':'application/json' },
+    body: JSON.stringify({name, department: dept, phone})
+  })
+  .then(res => res.json())
+  .then(data => {
+    alert('Officer updated successfully');
+    loadOfficersTable();
+  })
+  .catch(err => alert('Error updating officer: ' + err));
+}
+
+function deleteOfficer(id) {
+  fetch(`http://localhost:8080/admin/officers/${id}`, { method:'DELETE' })
+    .then(res => res.json())
+    .then(data => {
+      alert(data.message || 'Officer deleted');
+      loadOfficersTable();
+    })
+    .catch(err => alert('Error deleting officer: ' + err));
+}
+
+// Load officers on page load
+loadOfficersTable();
+</script>
+
+</body>
+</html>

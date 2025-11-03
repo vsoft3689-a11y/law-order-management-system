@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Complaint Details</title>
+<style>
+body { font-family: Arial; background:#f8f9fa; margin:0; padding:0;}
+.navbar { background:#007bff; padding:10px 20px; color:#fff;}
+.navbar a { color:#fff; margin-right:15px; text-decoration:none; font-weight:bold;}
+.navbar a:hover { color:#ffc107;}
+.container { max-width:900px; margin:50px auto; padding:20px;}
+.card { background:#fff; padding:20px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.1); margin-bottom:20px;}
+table { width:100%; border-collapse:collapse; margin-top:15px;}
+th, td { border:1px solid #dee2e6; padding:12px; text-align:left;}
+th { background:#007bff; color:#fff;}
+tr:nth-child(even) { background:#f2f2f2;}
+select, button { padding:5px 10px; border-radius:4px; border:1px solid #ccc; cursor:pointer;}
+button { background:#007bff; color:#fff; border:none;}
+button:hover { background:#0056b3;}
+footer { background:#343a40; color:#fff; text-align:center; padding:15px; position:fixed; bottom:0; width:100%;}
+</style>
+</head>
+<body>
+
+<div class="navbar">
+  <a href="officer_dashboard.html">Dashboard</a>
+  <a href="complaint_details.html">View Complaints</a>
+  <a href="index.html">Logout</a>
+</div>
+
+<div class="container">
+  <div class="card">
+    <h2>Assigned Complaints</h2>
+    <table id="complaintTable">
+      <thead>
+        <tr>
+          <th>ID</th><th>Type</th><th>Description</th><th>Status</th><th>Update Status</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<footer>&copy; 2025 Law & Order System</footer>
+
+<script>
+const officerId = localStorage.getItem('officerId'); // assume saved on login
+
+function loadComplaints() {
+  fetch(`http://localhost:8080/officer/complaints?officerId=${officerId}`)
+    .then(res => res.json())
+    .then(data => {
+      const tbody = document.querySelector('#complaintTable tbody');
+      tbody.innerHTML = '';
+      data.forEach(c => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${c.id}</td>
+          <td>${c.type}</td>
+          <td>${c.description}</td>
+          <td id="status${c.id}">${c.status}</td>
+          <td>
+            <select id="update${c.id}">
+              <option ${c.status==='Pending'?'selected':''}>Pending</option>
+              <option ${c.status==='In Progress'?'selected':''}>In Progress</option>
+              <option ${c.status==='Closed'?'selected':''}>Closed</option>
+            </select>
+            <button onclick="updateStatus(${c.id})">Update</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    })
+    .catch(err => alert('Error loading complaints'));
+}
+
+function updateStatus(id) {
+  const select = document.getElementById('update' + id);
+  const status = select.value;
+
+  fetch(`http://localhost:8080/admin/update-status/${id}?status=${status}`, { method:'PUT' })
+    .then(res => res.json())
+    .then(data => {
+      document.getElementById('status'+id).innerText = status;
+      alert('Complaint ID '+id+' status updated to '+status);
+    })
+    .catch(err => alert('Error updating status'));
+}
+
+// Load table on page load
+loadComplaints();
+</script>
+
+</body>
+</html>

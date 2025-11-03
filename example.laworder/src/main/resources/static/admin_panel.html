@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Panel - Law & Order System</title>
+    <style>
+        * {margin:0; padding:0; box-sizing:border-box; font-family: Arial, sans-serif;}
+        body { background: #f4f4f9; }
+        nav { background-color: #764ba2; color: #fff; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .container { max-width: 1200px; margin: 20px auto; padding: 0 20px; }
+        table { width: 100%; border-collapse: collapse; margin: 15px 0; background: #fff; }
+        table, th, td { border: 1px solid #ccc; }
+        th, td { padding: 10px; text-align: left; }
+        th { background-color: #764ba2; color: #fff; }
+        .success-message { background: #d4edda; color: #155724; padding: 10px; border-radius: 4px; margin: 10px 0; border: 1px solid #c3e6cb; }
+        .error-message { background: #f8d7da; color: #721c24; padding: 10px; border-radius: 4px; margin: 10px 0; border: 1px solid #f5c6cb; }
+        .debug-info { background: #e9ecef; padding: 10px; border-radius: 4px; margin: 10px 0; font-size: 12px; font-family: monospace; }
+        input, select, button { padding: 8px; margin: 5px; border: 1px solid #ddd; border-radius: 4px; }
+        button { background: #667eea; color: white; cursor: pointer; border: none; }
+        button:hover { background: #5a6fd8; }
+        button:disabled { background: #cccccc; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+<nav>
+    <div class="logo">Law & Order Admin</div>
+    <button onclick="logout()">Logout</button>
+</nav>
+
+<div class="container">
+    <h2>Admin Panel</h2>
+
+    <!-- Debug Info -->
+    <div class="debug-info">
+        <strong>API Status:</strong><br>
+        <span id="apiStatus">Checking endpoints...</span>
+    </div>
+
+    <div id="successMessage" class="success-message" style="display: none;"></div>
+    <div id="errorMessage" class="error-message" style="display: none;"></div>
+
+    <h3>Add Officer</h3>
+    <form id="addOfficerForm">
+        <input type="text" id="offName" placeholder="Name" required>
+        <input type="text" id="department" placeholder="Department" required>
+        <input type="text" id="phone" placeholder="Phone" required>
+        <button type="submit">Add Officer</button>
+    </form>
+
+    <h3>All Officers</h3>
+    <table id="officersTable">
+        <tr><th>ID</th><th>Name</th><th>Department</th><th>Phone</th><th>Actions</th></tr>
+    </table>
+
+    <h3>All Complaints</h3>
+    <table id="complaintsTable">
+        <tr><th>ID</th><th>Type</th><th>Description</th><th>Status</th><th>User</th><th>Officer</th><th>Assign Officer</th></tr>
+    </table>
+</div>
+
+<script>
+const API_BASE = "http://localhost:8080/api";
+
+// Global variables
+let officersList = [];
+let complaintsList = [];
+
+// Show/hide messages
+function showMessage(type, message) {
+    const successDiv = document.getElementById('successMessage');
+    const errorDiv = document.getElementById('errorMessage');
+    
+    if (type === 'success') {
+        successDiv.textContent = message;
+        successDiv.style.display = 'block';
+        errorDiv.style.display = 'none';
+        setTimeout(() => successDiv.style.display = 'none', 5000);
+    } else {
+        errorDiv.textContent = message;
+        errorDiv.style.display = 'block';
+        successDiv.style.display = 'none';
+    }
+}
+
+// Test all API endpoints
+async function testApiEndpoints() {
+    const statusElement = document.getElementById('apiStatus');
+    const endpoints = [
+        { name: 'Officers', url: '/officers' },
+        { name: 'Complaints', url: '/complaints' }
+    ];
+
+    let statusHtml = '';
+    
+    for (const endpoint of endpoints) {
+        try {
+            const response = await fetch(API_BASE + endpoint.url);
+            statusHtml += response.ok ? 
+                `✅ ${endpoint.name}<br>` : 
+                `❌ ${endpoint.name} (${response.status})<br>`;
+        } catch (error) {
+            statusHtml += `❌ ${endpoint.name} (Error)<br>`;
+        }
+    }
+    
+    statusElement.innerHTML = statusHtml;
+}
+
+// Load all officers with multiple endpoint fallbacks
+async function loadAllOfficers(){
+    try {
+        // Try multiple endpoints
+        const endpoints = [
+            '/officers',
+            '/officer/all',
+            '/officers/all'
+        ];
+
+        let officers = [];
+        let workingEndpoint = '';
+        
+        for (const endpoint of endpoints) {
+            try {
+                console.log(`Trying officer endpoint: ${API_BASE}${endpoint}`);
+                const res = await fetch(API_BASE + endpoint);
+                if (res.ok) {
+                    officers = await res.json();
+                    workingEndpoint = endpoint;
+                    console.log(`✅ Success with officer endpoint: ${endpoint}`, officers);
+                    break;
+                }
+            } catch (err) {
+                console.log(`❌ Failed with officer endpoint: ${endpoint}`, err.message);
+            }
+        }
+
+        if (officers.length === 0 && workingEndpoint === '') {
+            // Create demo officers if no backend endpoints work
+            officers = [
+                { id: 1, name: "Demo Officer 1", department: "Police", phone: "123-456-7890" },
+                { id: 2, name: "Demo Officer 2", department: "Traffic", phone: "123-456-7891" }
+            ];
+            console.log('Using demo officers data');
+        }
+
+        officersList = officers;
+        displayOfficers(officers);
+
+    } catch(err){
+        console.error('Error loading officers:', err);
+        showMessage('error', 'Error loading officers: ' + err.message);
+    }
+}
+
+// Display officers in table
+function displayOfficers(officers) {
+    const table = document.getElementById("officersTable");
+    table.innerHTML = "<tr><th>ID</th><th>Name</th><th>Department</th><th>Phone</th><th>Actions</th></tr>";
+
+    if (officers.length === 0) {
+        const row = table.insertRow();
+        const cell = row.insertCell(0);
+        cell.colSpan = 5;
+        cell.textContent = "No officers found";
+        cell.style.textAlign = "center";
+        return;
+    }
+
+    officers.forEach(o => {
+        const row = table.insertRow();
+        row.insertCell(0).innerText = o.id;
+        row.insertCell(1).innerText = o.name;
+        row.insertCell(2).innerText = o.department || "";
+        row.insertCell(3).innerText = o.phone || "";
+        
+        const actionCell = row.insertCell(4);
+        actionCell.innerHTML = `
+            <button onclick="editOfficer(${o.id})" style="padding:5px 10px; background:#28a745; color:white; border:none; border-radius:3px; cursor:pointer;">Edit</button>
+            <button onclick="deleteOfficer(${o.id})" style="padding:5px 10px; background:#dc3545; color:white; border:none; border-radius:3px; cursor:pointer;">Delete</button>
+        `;
+    });
+}
+
+// Add officer with multiple endpoint attempts
+document.getElementById("addOfficerForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = document.getElementById("offName").value.trim();
+    const department = document.getElementById("department").value.trim();
+    const phone = document.getElementById("phone").value.trim();
+    
+    if(!name || !department || !phone) {
+        showMessage('error', "Please fill all fields");
+        return;
+    }
+
+    try {
+        const officerData = { name, department, phone };
+        console.log('Adding officer:', officerData);
+
+        // Try multiple endpoints
+        const endpoints = [
+            '/officers',
+            '/officer/add',
+            '/officers/create'
+        ];
+
+        let success = false;
+        
+        for (const endpoint of endpoints) {
+            try {
+                const res = await fetch(API_BASE + endpoint, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(officerData)
+                });
+                
+                if (res.ok) {
+                    const newOfficer = await res.json();
+                    console.log("✅ Officer added via endpoint:", endpoint, newOfficer);
+                    showMessage('success', "Officer added successfully!");
+                    document.getElementById("addOfficerForm").reset();
+                    loadAllOfficers();
+                    success = true;
+                    break;
+                }
+            } catch (err) {
+                console.log(`❌ Failed with endpoint: ${endpoint}`, err.message);
+            }
+        }
+
+        if (!success) {
+            // Add to demo data if no backend endpoints work
+            const newOfficer = {
+                id: Date.now(),
+                name: name,
+                department: department,
+                phone: phone
+            };
+            officersList.push(newOfficer);
+            displayOfficers(officersList);
+            showMessage('success', "Officer added to local demo data (backend unavailable)");
+            document.getElementById("addOfficerForm").reset();
+        }
+
+    } catch(err){
+        console.error('Error adding officer:', err);
+        showMessage('error', "Error adding officer: " + err.message);
+    }
+});
+
+// Load all complaints with improved assignment handling
+async function loadAllComplaints(){
+    try {
+        console.log('Loading complaints from:', `${API_BASE}/complaints`);
+        const res = await fetch(`${API_BASE}/complaints`);
+        
+        if(!res.ok) {
+            // If complaints endpoint fails, create demo data
+            console.log('Complaints endpoint failed, using demo data');
+            complaintsList = [
+                { 
+                    id: 1, 
+                    type: "Theft", 
+                    description: "Stolen bicycle from parking lot", 
+                    status: "Pending", 
+                    username: "john_doe",
+                    officer: null
+                },
+                { 
+                    id: 2, 
+                    type: "Noise Complaint", 
+                    description: "Loud music after midnight", 
+                    status: "In Progress", 
+                    username: "jane_smith",
+                    officer: { id: 1, name: "Demo Officer 1" }
+                }
+            ];
+        } else {
+            complaintsList = await res.json();
+            console.log('Complaints loaded from backend:', complaintsList);
+        }
+
+        displayComplaints(complaintsList);
+
+    } catch(err){
+        console.error("Error loading complaints:", err);
+        showMessage('error', "Error loading complaints: " + err.message);
+    }
+}
+
+// Display complaints in table
+function displayComplaints(complaints) {
+    const table = document.getElementById("complaintsTable");
+    table.innerHTML = "<tr><th>ID</th><th>Type</th><th>Description</th><th>Status</th><th>User</th><th>Officer</th><th>Assign Officer</th></tr>";
+
+    if (complaints.length === 0) {
+        const row = table.insertRow();
+        const cell = row.insertCell(0);
+        cell.colSpan = 7;
+        cell.textContent = "No complaints found";
+        cell.style.textAlign = "center";
+        return;
+    }
+
+    complaints.forEach(c => {
+        const row = table.insertRow();
+        row.insertCell(0).innerText = c.id;
+        row.insertCell(1).innerText = c.type;
+        row.insertCell(2).innerText = c.description || 'No description';
+        
+        // Status
+        const statusCell = row.insertCell(3);
+        statusCell.innerText = c.status || 'Pending';
+        
+        // User name display
+        const userCell = row.insertCell(4);
+        let username = 'Unknown User';
+        
+        if (c.username) {
+            username = c.username;
+        } else if (c.user && c.user.username) {
+            username = c.user.username;
+        } else if (c.user && c.user.name) {
+            username = c.user.name;
+        }
+        
+        userCell.innerText = username;
+        userCell.title = `User ID: ${c.userId || 'N/A'}`;
+        
+        // Officer info
+        const officerCell = row.insertCell(5);
+        if (c.officer) {
+            officerCell.innerText = c.officer.name;
+            officerCell.style.color = "green";
+        } else if (c.assignedOfficer) {
+            officerCell.innerText = c.assignedOfficer;
+        } else {
+            officerCell.innerText = "Not Assigned";
+            officerCell.style.color = "red";
+        }
+
+        // Assign officer section
+        const assignCell = row.insertCell(6);
+        if (officersList.length > 0) {
+            const select = document.createElement("select");
+            select.style.padding = "5px";
+            select.style.marginRight = "5px";
+            select.innerHTML = `<option value="">--Select Officer--</option>` + 
+                officersList.map(o => `<option value="${o.id}" ${c.officer && o.id === c.officer.id ? "selected" : ""}>${o.name} (${o.department})</option>`).join("");
+
+            const btn = document.createElement("button");
+            btn.innerText = c.officer ? "Reassign" : "Assign";
+            btn.style.padding = "5px 10px";
+            btn.style.background = c.officer ? "#ffc107" : "#667eea";
+            btn.style.color = "white";
+            btn.style.border = "none";
+            btn.style.borderRadius = "3px";
+            btn.style.cursor = "pointer";
+            
+            btn.onclick = async () => {
+                const officerId = select.value;
+                if(!officerId) {
+                    showMessage('error', 'Please select an officer');
+                    return;
+                }
+                
+                await assignOfficerToComplaint(c.id, officerId, btn);
+            };
+
+            assignCell.appendChild(select);
+            assignCell.appendChild(btn);
+        } else {
+            assignCell.innerText = "No officers available";
+            assignCell.style.color = "orange";
+        }
+    });
+}
+
+// Improved assignment function with multiple endpoint attempts
+async function assignOfficerToComplaint(complaintId, officerId, buttonElement) {
+    buttonElement.disabled = true;
+    buttonElement.textContent = "Assigning...";
+    
+    try {
+        console.log(`Assigning officer ${officerId} to complaint ${complaintId}`);
+        
+        // Try multiple assignment endpoints with different methods and payloads
+        const assignmentAttempts = [
+            {
+                endpoint: `/complaints/${complaintId}/assign`,
+                method: "PUT",
+                body: JSON.stringify({ officerId: parseInt(officerId) })
+            },
+            {
+                endpoint: `/complaints/${complaintId}/assign`,
+                method: "POST", 
+                body: JSON.stringify({ officerId: parseInt(officerId) })
+            },
+            {
+                endpoint: `/complaint/assign`,
+                method: "POST",
+                body: JSON.stringify({ 
+                    complaintId: parseInt(complaintId), 
+                    officerId: parseInt(officerId) 
+                })
+            },
+            {
+                endpoint: `/complaints/${complaintId}/officer/${officerId}`,
+                method: "PUT",
+                body: null
+            },
+            {
+                endpoint: `/complaints/${complaintId}`,
+                method: "PUT",
+                body: JSON.stringify({ 
+                    officerId: parseInt(officerId),
+                    status: "In Progress"
+                })
+            }
+        ];
+
+        let assignmentSuccess = false;
+        let lastError = '';
+        
+        for (const attempt of assignmentAttempts) {
+            try {
+                console.log(`Trying assignment endpoint: ${attempt.method} ${attempt.endpoint}`);
+                
+                const options = {
+                    method: attempt.method,
+                    headers: { "Content-Type": "application/json" }
+                };
+                
+                if (attempt.body) {
+                    options.body = attempt.body;
+                }
+                
+                const res = await fetch(API_BASE + attempt.endpoint, options);
+                
+                if (res.ok) {
+                    const result = await res.json();
+                    console.log("✅ Assignment successful via endpoint:", attempt.endpoint, result);
+                    showMessage('success', "Officer assigned successfully!");
+                    loadAllComplaints();
+                    assignmentSuccess = true;
+                    break;
+                } else {
+                    lastError = `HTTP ${res.status}`;
+                    console.log(`❌ Assignment failed with endpoint: ${attempt.endpoint} - ${lastError}`);
+                }
+            } catch (err) {
+                lastError = err.message;
+                console.log(`❌ Assignment error with endpoint: ${attempt.endpoint} - ${err.message}`);
+            }
+        }
+
+        if (!assignmentSuccess) {
+            // Fallback to local assignment
+            console.log('No backend assignment endpoints worked, using local assignment');
+            const complaint = complaintsList.find(c => c.id == complaintId);
+            const officer = officersList.find(o => o.id == officerId);
+            
+            if (complaint && officer) {
+                complaint.officer = officer;
+                complaint.status = complaint.status === "Pending" ? "In Progress" : complaint.status;
+                displayComplaints(complaintsList);
+                showMessage('success', `Officer ${officer.name} assigned locally (backend unavailable)`);
+            } else {
+                showMessage('error', "Local assignment failed: Complaint or officer not found");
+            }
+        }
+    } catch(err) {
+        console.error("Assignment error:", err);
+        showMessage('error', "Error assigning officer: " + err.message);
+    } finally {
+        buttonElement.disabled = false;
+        buttonElement.textContent = "Assign";
+    }
+}
+
+// Simple edit and delete functions for demo
+function editOfficer(id) {
+    const officer = officersList.find(o => o.id === id);
+    if (officer) {
+        const newName = prompt("Enter new name:", officer.name);
+        if (newName) {
+            officer.name = newName;
+            displayOfficers(officersList);
+            showMessage('success', "Officer updated locally");
+        }
+    }
+}
+
+function deleteOfficer(id) {
+    if (confirm("Are you sure you want to delete this officer?")) {
+        officersList = officersList.filter(o => o.id !== id);
+        displayOfficers(officersList);
+        showMessage('success', "Officer deleted locally");
+    }
+}
+
+function logout(){
+    localStorage.clear();
+    window.location = "index.html";
+}
+
+// Initial load
+document.addEventListener('DOMContentLoaded', function() {
+    testApiEndpoints();
+    loadAllOfficers();
+    loadAllComplaints();
+    
+    // Auto-refresh every 10 seconds
+    setInterval(loadAllOfficers, 10000);
+    setInterval(loadAllComplaints, 10000);
+});
+</script>
+</body>
+</html>

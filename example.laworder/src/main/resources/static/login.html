@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login - Law & Order System</title>
+<style>
+body { font-family: Arial; background:#f8f9fa; margin:0; padding:0;}
+.navbar { background:#007bff; padding:10px 20px; color:#fff;}
+.navbar a { color:#fff; margin-right:15px; text-decoration:none; font-weight:bold;}
+.navbar a:hover { color:#ffc107;}
+.container { max-width:500px; margin:50px auto; background:#fff; padding:20px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.1);}
+input, select { width:100%; padding:12px; margin:10px 0; border-radius:4px; border:1px solid #ccc;}
+.btn { width:100%; padding:12px; border:none; border-radius:4px; background:#007bff; color:#fff; cursor:pointer; font-size:16px;}
+.btn:hover { background:#0056b3;}
+.btn:disabled { background:#6c757d; cursor:not-allowed;}
+footer { background:#343a40; color:#fff; text-align:center; padding:15px; position:fixed; bottom:0; width:100%;}
+.error { color:red; text-align:center; margin:10px 0; display:none;}
+.loading { display:none; text-align:center; color:#007bff; }
+</style>
+</head>
+<body>
+
+<div class="navbar">
+  <a href="index.html">Home</a>
+  <a href="register.html">Register</a>
+</div>
+
+<div class="container">
+  <h2>Login - Law & Order System</h2>
+  
+  <div id="errorMessage" class="error"></div>
+  <div id="loading" class="loading">Logging in...</div>
+  
+  <input type="email" id="email" placeholder="Email" required>
+  <input type="password" id="password" placeholder="Password" required>
+  <select id="role">
+    <option value="USER">User</option>
+    <option value="ADMIN">Admin</option>
+    <option value="OFFICER">Officer</option>
+  </select>
+  <button class="btn" onclick="login()" id="loginBtn">Login</button>
+  
+  <div style="text-align:center; margin-top:15px;">
+    <a href="register.html">Don't have an account? Register here</a>
+  </div>
+</div>
+
+<footer>&copy; 2025 Law & Order System</footer>
+
+<script>
+// Show/hide error message
+function showError(message) {
+    const errorDiv = document.getElementById('errorMessage');
+    errorDiv.textContent = message;
+    errorDiv.style.display = 'block';
+    setTimeout(() => errorDiv.style.display = 'none', 5000);
+}
+
+// Show/hide loading
+function showLoading(show) {
+    document.getElementById('loading').style.display = show ? 'block' : 'none';
+    document.getElementById('loginBtn').disabled = show;
+}
+
+async function login(){
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value.trim();
+    const selectedRole = document.getElementById('role').value;
+
+    // Basic validation
+    if(!email || !password) {
+        showError('Please enter both email and password');
+        return;
+    }
+
+    showLoading(true);
+
+    try {
+        // Call the actual backend API
+        const response = await fetch('http://localhost:8080/api/auth/login', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                email: email,
+                password: password
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error('Invalid credentials or server error');
+        }
+
+        const data = await response.json();
+        
+        // Check if the role matches
+        if (data.role !== selectedRole) {
+            showError(`You are registered as ${data.role}, but selected ${selectedRole}`);
+            return;
+        }
+
+        // Store user data in localStorage
+        localStorage.setItem('user', JSON.stringify(data));
+        localStorage.setItem('userId', data.userId);
+        localStorage.setItem('username', data.username);
+        localStorage.setItem('role', data.role);
+
+        // Redirect based on role
+        switch(selectedRole) {
+            case 'USER':
+                window.location.href = './user_panel.html';
+                break;
+            case 'ADMIN':
+                window.location.href = './admin_panel.html';
+                break;
+            case 'OFFICER':
+                window.location.href = './officer_panel.html';
+                break;
+            default:
+                window.location.href = './user_panel.html';
+        }
+
+    } catch (error) {
+        console.error('Login error:', error);
+        showError('Login failed: ' + error.message);
+    } finally {
+        showLoading(false);
+    }
+}
+
+// Allow login on Enter key press
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('password').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            login();
+        }
+    });
+});
+
+// Test credentials info (remove in production)
+console.log('Test Credentials:');
+console.log('User: user@example.com / password');
+console.log('Admin: admin@example.com / password'); 
+console.log('Officer: officer@example.com / password');
+</script>
+</body>
+</html>

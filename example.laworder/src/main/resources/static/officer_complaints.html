@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Officer Complaints</title>
+<style>
+body { font-family: Arial; background:#f8f9fa; margin:0; padding:0;}
+.navbar { background:#007bff; padding:10px 20px; color:#fff;}
+.navbar a { color:#fff; margin-right:15px; text-decoration:none; font-weight:bold;}
+.navbar a:hover { color:#ffc107;}
+.container { max-width:900px; margin:50px auto; padding:20px;}
+.card { background:#fff; padding:20px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.1); margin-bottom:20px;}
+table { width:100%; border-collapse:collapse; margin-top:15px;}
+th, td { border:1px solid #dee2e6; padding:12px; text-align:left;}
+th { background:#007bff; color:#fff;}
+tr:nth-child(even) { background:#f2f2f2;}
+select, button { padding:5px 10px; border-radius:4px; border:1px solid #ccc; cursor:pointer;}
+button { background:#007bff; color:#fff; border:none;}
+button:hover { background:#0056b3;}
+footer { background:#343a40; color:#fff; text-align:center; padding:15px; position:fixed; bottom:0; width:100%;}
+</style>
+</head>
+<body>
+
+<div class="navbar">
+  <a href="officer_dashboard.html">Dashboard</a>
+  <a href="officer_complaints.html">View Complaints</a>
+  <a href="index.html">Logout</a>
+</div>
+
+<div class="container">
+  <div class="card">
+    <h2>Assigned Complaints</h2>
+    <table id="complaintTable">
+      <thead>
+        <tr><th>ID</th><th>Type</th><th>Description</th><th>Status</th><th>Update Status</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<footer>&copy; 2025 Law & Order System</footer>
+
+<script>
+// ✅ Replace this with actual logged-in officer ID (e.g., from login/session)
+const officerId = 1;
+
+// Load complaints assigned to this officer
+async function loadComplaints() {
+  try {
+    const response = await fetch(`http://localhost:8080/officer/complaints?officerId=${officerId}`);
+    if (!response.ok) {
+      throw new Error('Failed to fetch complaints');
+    }
+    const complaints = await response.json();
+    const tbody = document.querySelector('#complaintTable tbody');
+    tbody.innerHTML = '';
+
+    if (complaints.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">No complaints assigned</td></tr>`;
+      return;
+    }
+
+    complaints.forEach(c => {
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td>${c.id}</td>
+        <td>${c.type}</td>
+        <td>${c.description}</td>
+        <td id="status-${c.id}">${c.status}</td>
+        <td>
+          <select id="update-${c.id}">
+            <option ${c.status === 'Pending' ? 'selected' : ''}>Pending</option>
+            <option ${c.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+            <option ${c.status === 'Closed' ? 'selected' : ''}>Closed</option>
+          </select>
+          <button onclick="updateStatus(${c.id})">Update</button>
+        </td>
+      `;
+      tbody.appendChild(row);
+    });
+  } catch (error) {
+    console.error('Error loading complaints:', error);
+    alert('Error loading complaints. Please check backend connection.');
+  }
+}
+
+// Update complaint status
+async function updateStatus(complaintId) {
+  const newStatus = document.getElementById(`update-${complaintId}`).value;
+
+  try {
+    const response = await fetch(`http://localhost:8080/complaints/updateStatus/${complaintId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: newStatus })
+    });
+
+    if (response.ok) {
+      document.getElementById(`status-${complaintId}`).innerText = newStatus;
+      alert(`Complaint ID ${complaintId} updated to ${newStatus}`);
+    } else {
+      alert('Failed to update status');
+    }
+  } catch (error) {
+    console.error('Error updating status:', error);
+    alert('Error updating status');
+  }
+}
+
+// Load complaints when page opens
+window.onload = loadComplaints;
+</script>
+
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Admin Dashboard</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+body { background:#f8f9fa; }
+nav { margin-bottom:20px; }
+footer { text-align:center; padding:10px; background:#343a40; color:white; margin-top:20px;}
+.container { max-width:1000px; }
+.table-container { max-height:300px; overflow:auto; margin-top:20px; }
+</style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+  <a class="navbar-brand" href="#">Admin Panel</a>
+  <button class="btn btn-danger ms-auto" onclick="logout()">Logout</button>
+</nav>
+
+<div class="container">
+  <h3>All Complaints</h3>
+  <div class="table-container">
+    <table class="table table-striped" id="complaintTable">
+      <thead>
+        <tr><th>ID</th><th>User</th><th>Type</th><th>Status</th><th>Assign Officer</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h3 class="mt-4">Add New Officer</h3>
+  <form id="addOfficerForm">
+    <input type="text" id="officerName" placeholder="Officer Name" class="form-control mb-2" required>
+    <input type="text" id="officerDept" placeholder="Department" class="form-control mb-2" required>
+    <input type="text" id="officerPhone" placeholder="Phone" class="form-control mb-2" required>
+    <button type="submit" class="btn btn-primary">Add Officer</button>
+  </form>
+</div>
+
+<footer>Law & Order Management System &copy; 2025</footer>
+
+<script>
+const adminId = localStorage.getItem('userId');
+
+// Logout
+function logout(){
+    localStorage.clear();
+    location.href='index.html';
+}
+
+// Fetch all complaints
+async function fetchComplaints(){
+    const res = await fetch('http://localhost:8080/complaint/all');
+    const data = await res.json();
+    const tbody = document.querySelector('#complaintTable tbody');
+    tbody.innerHTML = '';
+    data.forEach(c=>{
+        tbody.innerHTML += `<tr>
+            <td>${c.id}</td>
+            <td>${c.user.name}</td>
+            <td>${c.type}</td>
+            <td>${c.status}</td>
+            <td>
+                <select onchange="assignOfficer(${c.id}, this.value)">
+                    <option value="">Select Officer</option>
+                </select>
+            </td>
+        </tr>`;
+    });
+    fetchOfficersDropdown();
+}
+
+// Fetch officers to populate dropdown
+async function fetchOfficersDropdown(){
+    const res = await fetch('http://localhost:8080/officer/all');
+    const officers = await res.json();
+    document.querySelectorAll('select').forEach(sel=>{
+        sel.innerHTML = '<option value="">Select Officer</option>';
+        officers.forEach(o=>{
+            sel.innerHTML += `<option value="${o.id}">${o.name}</option>`;
+        });
+    });
+}
+
+// Assign officer to complaint
+async function assignOfficer(cid, oid){
+    if(!oid) return;
+    await fetch(`http://localhost:8080/complaint/${cid}/assign/${oid}`, {method:'POST'});
+    alert('Officer assigned successfully!');
+    fetchComplaints();
+}
+
+// Add new officer
+document.getElementById('addOfficerForm').addEventListener('submit', async e=>{
+    e.preventDefault();
+    const name = document.getElementById('officerName').value;
+    const dept = document.getElementById('officerDept').value;
+    const phone = document.getElementById('officerPhone').value;
+    await fetch('http://localhost:8080/officer/add', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({name, department: dept, phone})
+    });
+    alert('Officer added!');
+    document.getElementById('addOfficerForm').reset();
+    fetchComplaints();
+});
+
+// Initial load
+fetchComplaints();
+</script>
+</body>
+</html>
